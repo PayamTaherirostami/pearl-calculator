@@ -40,6 +40,9 @@ const Inventory = () => {
   const [loading, setLoading] =
     useState(true);
 
+  const [exportingCsv, setExportingCsv] =
+    useState(false);
+
   const [error, setError] =
     useState("");
 
@@ -227,6 +230,133 @@ const Inventory = () => {
     loadInventory();
 
   }, []);
+
+
+  // ===================================================
+  // EXPORT ALL FIRESTORE RECORDS TO CSV
+  // ===================================================
+
+  // Convert Firestore values, including nested objects and timestamps,
+  // into values that can safely be stored in a CSV cell.
+  const csvValue = (value) => {
+    if (value === null || value === undefined) {
+      return "";
+    }
+
+    if (
+      value &&
+      typeof value.toDate === "function"
+    ) {
+      return value.toDate().toISOString();
+    }
+
+    if (value instanceof Date) {
+      return value.toISOString();
+    }
+
+    if (Array.isArray(value)) {
+      return JSON.stringify(
+        value.map((item) => {
+          if (item && typeof item.toDate === "function") {
+            return item.toDate().toISOString();
+          }
+          return item;
+        })
+      );
+    }
+
+    if (typeof value === "object") {
+      const normalized = {};
+
+      Object.entries(value).forEach(([key, nestedValue]) => {
+        if (
+          nestedValue &&
+          typeof nestedValue.toDate === "function"
+        ) {
+          normalized[key] = nestedValue.toDate().toISOString();
+        } else if (nestedValue instanceof Date) {
+          normalized[key] = nestedValue.toISOString();
+        } else {
+          normalized[key] = nestedValue;
+        }
+      });
+
+      return JSON.stringify(normalized);
+    }
+
+    return String(value);
+  };
+
+  const escapeCsvCell = (value) => {
+    const text = String(value ?? "");
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+
+  const downloadInventoryCsv = async () => {
+    try {
+      setExportingCsv(true);
+      setError("");
+
+      // Read the entire collection directly from Firestore.
+      // This is independent of the visible search and sort.
+      const snapshot = await getDocs(
+        collection(db, "inkRecords")
+      );
+
+      if (snapshot.empty) {
+        setError("There are no Firestore records to export.");
+        return;
+      }
+
+      // Preserve every document field, even when different documents
+      // contain different fields. Include Firestore document ID as well.
+      const records = snapshot.docs.map((document) => ({
+        id: document.id,
+        ...document.data()
+      }));
+
+      const fieldSet = new Set(["id"]);
+      records.forEach((record) => {
+        Object.keys(record).forEach((field) => fieldSet.add(field));
+      });
+
+      const fields = Array.from(fieldSet);
+
+      const rows = [
+        fields.map(escapeCsvCell).join(","),
+        ...records.map((record) =>
+          fields
+            .map((field) => escapeCsvCell(csvValue(record[field])))
+            .join(",")
+        )
+      ];
+
+      // UTF-8 BOM helps Excel display the CSV correctly.
+      const csvContent = "\uFEFF" + rows.join("\r\n");
+      const blob = new Blob([csvContent], {
+        type: "text/csv;charset=utf-8;"
+      });
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const date = new Date().toISOString().slice(0, 10);
+
+      link.href = url;
+      link.download = `inkRecords_${date}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+
+    } catch (err) {
+      console.error("CSV export failed:", err);
+      setError(
+        `Could not export Firestore records to CSV: ${err.message || "Unknown error"}`
+      );
+    } finally {
+      setExportingCsv(false);
+    }
+  };
 
 
   // ===================================================
@@ -537,23 +667,34 @@ const Inventory = () => {
             REFRESH BUTTON
         =============================================== */}
 
-        <button
-          className="inventory-refresh"
-          onClick={
-            loadInventory
-          }
-          disabled={
-            loading
-          }
+        <div
+          className="inventory-header-actions"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            flexWrap: "wrap"
+          }}
         >
+          <button
+            className="inventory-refresh"
+            onClick={loadInventory}
+            disabled={loading}
+            type="button"
+          >
+            {loading ? "Loading..." : "↻ Refresh"}
+          </button>
 
-          {
-            loading
-              ? "Loading..."
-              : "↻ Refresh"
-          }
-
-        </button>
+          <button
+            className="inventory-refresh inventory-export"
+            onClick={downloadInventoryCsv}
+            disabled={exportingCsv}
+            type="button"
+            title="Download every field from every Firestore inkRecords document"
+          >
+            {exportingCsv ? "Exporting..." : "⬇ Download CSV"}
+          </button>
+        </div>
 
 
       </div>

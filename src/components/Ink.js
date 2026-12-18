@@ -2858,7 +2858,7 @@ beforeFlip: {
                             "15px"
                         }}
                       >
-                        COLOR CHECK / FLIPPING
+                        COLOR CHECK RESULT FROM MOP
                       </h3>
 
                       <div
@@ -3866,7 +3866,7 @@ beforeFlip: {
                 "0"
             }}
           >
-            Before Flip — Toners
+            ORIGINAL MIX — Toners
           </h2>
 
           {!currentDocumentId && (
@@ -4165,7 +4165,7 @@ beforeFlip: {
           }}
         >
 
-          Before Flip Total:
+          ORIGINAL MIX TOTAL:
           {" "}
           {roundNumber(
             getAllTonerTotal(
@@ -4200,8 +4200,8 @@ beforeFlip: {
         >
 
           {currentDocumentId
-            ? "ACTUAL COLOR CHECK BEFORE FLIP"
-            : "ORIGINAL MIX — ORIGINAL MIX COLOR CHECK"}
+            ? "INFO FROM MOP"
+            : "ORIGINAL MIX"}
 
         </h2>
 
@@ -4953,7 +4953,7 @@ beforeFlip: {
                   "18px"
               }}
             >
-              After Flip — Actual Color Check
+              After Flip
             </h2>
 
             <div
